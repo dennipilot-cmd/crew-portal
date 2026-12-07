@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crew Portal</title>
+<meta name="claude:search" content="A crew self-service portal for a simulated airline first officer. Bid for next month's trips with a seniority-based award, apply for annual leave, see the year at a glance and trade trips on a shared swap board. Slate and gold airline portal look with a bottom tab bar, a companion to a roster app.">
+<style>
+/* VOICE calm crew self-service portal: one pilot's bids, leave and swaps made quick
+   IDEA the airline bid sheet and swap board pinned up in the crew room
+   PICTURE the bid window clock with its countdown bar; the awarded line as a day strip; trip cards on the swap board
+   COLOUR white, slate #3e5160 bands, gold #b39257 accent, matching Crewing Flight Deck; night is slate-black
+   TYPE Segoe UI / Roboto, four sizes; LAYOUT slate header, status strip, one view, bottom tab bar */
+:root{color-scheme:light dark;--bg:#fff;--ink:#26323b;--mut:#6c7680;--line:#e2e6e9;--soft:#f3f4f5;--slate:#3e5160;--gold:#b39257;--goldT:#8a6d38;--ok:#1a7f37;--bad:#c0362c;--fl:#e9ecee;--card:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111518;--ink:#e8ecef;--mut:#9aa5ad;--line:#262d33;--soft:#1a2026;--slate:#2c3d4a;--goldT:#d6b77a;--ok:#4cc27a;--bad:#ff6b5e;--fl:#1f2a33;--card:#161b20}}
+:root[data-theme=dark]{--bg:#111518;--ink:#e8ecef;--mut:#9aa5ad;--line:#262d33;--soft:#1a2026;--slate:#2c3d4a;--goldT:#d6b77a;--ok:#4cc27a;--bad:#ff6b5e;--fl:#1f2a33;--card:#161b20}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(14px,3vw)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{font-weight:600;font-size:15px;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--slate);border-color:var(--slate);color:#fff}button.gold{background:var(--gold);border-color:var(--gold);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(--mut);border-radius:6px;min-height:44px;padding:8px 10px;width:100%}
+textarea{min-height:80px;resize:vertical}label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+h2{font-size:26px;font-weight:400;color:var(--ink);margin:18px 0 4px;line-height:1.1}h3{font-size:17px;margin:0 0 8px}
+.note{font-size:14px;color:var(--mut)}.t{font-variant-numeric:tabular-nums;white-space:nowrap}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--slate);color:#fff;margin:0 calc(-1*max(14px,3vw));padding:14px max(14px,3vw) 12px;border-bottom:3px solid var(--gold)}
+.top h1{font-size:24px;font-weight:400;margin:0;letter-spacing:.02em;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top h1 button{background:rgb(255 255 255/.14);border:0;color:#fff;min-height:40px;font-size:14px}
+.who{font-size:13px;opacity:.85;margin-top:2px}.who b{color:#e7cf9f;font-weight:600}
+.outbox{background:#f5efe3;color:#4a3a14;border:1px solid #e3d3ae;border-radius:8px;padding:12px 14px;margin:12px 0 0;display:grid;gap:8px;font-size:15px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .outbox{background:#2d2617;color:#f0dfb8;border-color:#5a4a26}}
+:root[data-theme=dark] .outbox{background:#2d2617;color:#f0dfb8;border-color:#5a4a26}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-top:12px;background:var(--card)}
+.card h3 small{font-weight:400;color:var(--mut);font-size:14px;margin-left:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:0 12px}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--mut);white-space:nowrap}
+.pill.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.pill.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}.pill.gold{background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--goldT)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px;font-size:14px;padding:0 12px;background:none;color:var(--mut)}
+.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--slate);color:#fff}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:space-around;background:var(--bg);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+nav.tabs a{flex:1;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--mut);text-decoration:none;border-radius:8px;position:relative}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a[aria-current=page]{color:var(--goldT)}
+nav.tabs i{position:absolute;top:6px;right:calc(50% - 20px);min-width:16px;height:16px;border-radius:8px;background:var(--bad);color:#fff;font:700 10px/16px sans-serif;font-style:normal;padding:0 4px}
+.view{display:none}.view.on{display:block}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9;font-size:15px;max-width:92vw;display:none}.toast.on{display:block}
+</style>
+<main class="wrap">
+ <header class="top">
+  <h1><span>Crew Portal</span><button id="goSet" aria-label="Settings and sync">Sync ⇄</button></h1>
+  <div class="who" id="who">B787 · First Officer · Abu Dhabi</div>
+ </header>
+ <div class="outbox" id="outbox" hidden></div>
+ <div class="outbox" id="needRoster" hidden><b>Bring your roster across first.</b><span>In Crewing Flight Deck open Profile → Crew Portal → <b>Copy my roster for Crew Portal</b>, then paste it here. Crew Portal needs it to check swaps and plan around your current trips.</span><textarea id="rosterIn2" placeholder="CFDROSTER1:…" aria-label="Roster code from Crewing Flight Deck"></textarea><div class="row"><button class="pri" id="rosterGo2">Load roster</button><a class="note" href="https://claude.ai/artifact/ELXhmLcYJzZptTKKMXwq57">Open Crewing Flight Deck</a></div></div>
+
+<style>
+.clock{background:var(--slate);color:#fff;border-radius:10px;padding:18px 18px 16px;margin-top:14px;display:grid;gap:10px}
+.clock .note{color:#fff;opacity:.8}.clock .big{font-size:clamp(34px,9vw,48px);font-weight:300;line-height:1.05}
+.clock .bar{height:8px;border-radius:4px;background:rgb(255 255 255/.18);overflow:hidden}.clock .bar i{display:block;height:100%;background:var(--gold)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin-top:12px}
+.tiles div{background:var(--soft);border-radius:8px;padding:10px 12px}.tiles span{display:block;font-size:13px;color:var(--mut)}.tiles b{font-size:21px;font-weight:600}
+.senbar{height:10px;background:var(--soft);border-radius:5px;position:relative;margin:10px 0 4px}.senbar i{position:absolute;top:-4px;width:4px;height:18px;background:var(--gold);border-radius:2px}
+</style>
+ <section class="view" id="v-home">
+  <div class="clock" id="clock"></div>
+  <div class="grid2">
+   <div class="card" id="homeLeave"></div>
+   <div class="card" id="homeSwap"></div>
+  </div>
+  <div class="card" id="homeSen"></div>
+ </section>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{min-height:36px;padding:0 10px;border-radius:999px;font-size:14px;font-weight:500;border:1px solid var(--line);background:var(--card)}
+.chip.want{background:var(--slate);color:#fff;border-color:var(--slate)}.chip.avoid{background:none;color:var(--bad);border-color:var(--bad);text-decoration:line-through}
+.offs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.offs button{min-height:34px;font-size:14px;padding:0 10px;border-radius:999px}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:10px}
+.strip div{min-height:58px;border-radius:4px;background:var(--fl);padding:3px 4px;font-size:11px;line-height:1.2;overflow:hidden}
+.strip div b{display:block;font-size:12px}.strip .FLT{background:var(--slate);color:#fff}.strip .LO{background:#d9e0e5;color:#3e5160}.strip .OFF,.strip .AL{background:var(--gold);color:#fff}.strip .REST{background:#94a3b8;color:#fff}.strip .HSB,.strip .ASB{background:#f2ece0;color:#6b5526}.strip .pad{background:none}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .strip .LO{background:#2b3a45;color:#cfd8de}:root:not([data-theme=light]) .strip .HSB,:root:not([data-theme=light]) .strip .ASB{background:#3a3220;color:#f0dfb8}}
+:root[data-theme=dark] .strip .LO{background:#2b3a45;color:#cfd8de}:root[data-theme=dark] .strip .HSB,:root[data-theme=dark] .strip .ASB{background:#3a3220;color:#f0dfb8}
+.res{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}.res li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;font-size:15px}
+</style>
+ <section class="view" id="v-bid">
+  <h2 id="bidTitle">Bid</h2>
+  <p class="note" id="bidSub"></p>
+  <div id="bidForm">
+   <div class="card"><h3>Destinations <small>tap once to want, twice to avoid</small></h3><div class="chips" id="destChips"></div></div>
+   <div class="card grid2" style="gap:0 16px">
+    <div><label>Trip length</label><div class="seg" id="segLen"><button data-v="short">Turnarounds</button><button data-v="mix">Mix</button><button data-v="long">Long layovers</button></div></div>
+    <div><label>Report times</label><div class="seg" id="segTime"><button data-v="any">Any</button><button data-v="noearly">No early</button><button data-v="nolate">No late</button></div></div>
+    <div><label>Block hours</label><div class="seg" id="segBlock"><button data-v="low">70–75</button><button data-v="mid">75–80</button><button data-v="high">80–85</button></div></div>
+    <div><label>Days off</label><div class="seg" id="segPat"><button data-v="group">Grouped</button><button data-v="spread">Spread out</button></div></div>
+   </div>
+   <div class="card"><h3>Day-off requests <small>up to 6 dates</small></h3>
+    <div class="row"><input type="date" id="offDate" style="max-width:200px" aria-label="Day off date"><button id="offAdd">Add date</button></div>
+    <div class="offs" id="offList"></div>
+   </div>
+   <div class="row" style="margin-top:14px"><button class="gold" id="runAward">Close bidding now and run the award</button></div>
+   <p class="note">Simulation: in the real window the award runs on its own when bidding closes. Your bid saves as you go.</p>
+  </div>
+  <div id="bidResult"></div>
+ </section>
+
+<style>
+.tc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;border:1px solid var(--line);border-left:5px solid var(--slate);border-radius:0 8px 8px 0;padding:12px 14px;margin-top:10px;background:var(--card)}
+.tc.ai{border-left-color:var(--gold)}.tc .rt{font-size:22px;font-weight:600;letter-spacing:.01em}.tc .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.offer{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px;grid-column:1/-1;font-size:15px}
+dialog{border:0;border-radius:12px;padding:0;width:min(560px,96vw);background:var(--bg);color:var(--ink);box-shadow:0 10px 40px rgb(0 0 0/.3)}dialog::backdrop{background:rgb(0 0 0/.45)}
+.dlg{padding:18px 20px;max-height:86vh;overflow:auto}.pickrow{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400;padding:10px 12px;min-height:0}.pickrow[aria-pressed=true]{border-color:var(--slate);box-shadow:inset 0 0 0 2px var(--slate)}
+.lg{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:15px}.lg.ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.lg.bad{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+</style>
+ <section class="view" id="v-swaps">
+  <h2>Swap board</h2>
+  <p class="note" id="swapSub">Trips other first officers want to give away or trade. Every swap is checked against your roster's rest and duty limits first.</p>
+  <div class="seg" id="segSwap" style="margin-top:8px"><button data-v="board">Board</button><button data-v="mine">My posts</button><button data-v="post">Post a trip</button></div>
+  <div id="swapBody"></div>
+ </section>
+
+<style>
+.meter{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:8px 0 4px;display:flex}.meter i{display:block;height:100%}
+.demand{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-top:8px}.demand div{text-align:center;font-size:11px;border-radius:4px;padding:6px 0;color:#fff}
+</style>
+ <section class="view" id="v-leave">
+  <h2>Annual leave</h2>
+  <p class="note">2027 leave year. Etihad first officers get 42 days of annual leave. Leave is awarded by seniority, so busy dates are hard to get as a new joiner.</p>
+  <div class="card" id="leaveBal"></div>
+  <div class="card"><h3>Apply for leave</h3>
+   <div class="grid2"><div><label for="lvFrom">First day</label><input type="date" id="lvFrom" min="2027-01-01" max="2027-12-31"></div><div><label for="lvTo">Last day</label><input type="date" id="lvTo" min="2027-01-01" max="2027-12-31"></div></div>
+   <p class="note" id="lvHint" style="margin:8px 0 0"></p>
+   <div class="row" style="margin-top:10px"><button class="pri" id="lvGo">Send leave request</button></div>
+   <h3 style="margin-top:16px">How busy each month is <small style="font-weight:400;color:var(--mut)">darker = more pilots asking</small></h3><div class="demand" id="demand"></div>
+  </div>
+  <div id="leaveList"></div>
+ </section>
+
+<style>
+.yr{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);width:100%;text-align:left;background:none;border-left:0;border-right:0;border-top:0;border-radius:0;font-weight:400;min-height:0}
+.yr b{font-size:17px}.yr .mbar{grid-column:2/4;height:8px;border-radius:4px;background:var(--soft);display:flex;overflow:hidden}.yr .mbar i{height:100%}
+</style>
+ <section class="view" id="v-year">
+  <h2>Your year</h2>
+  <p class="note">Bid windows, awarded and published months, leave and checks for December 2026 to December 2027.</p>
+  <div id="yearList"></div>
+ </section>
+
+ <section class="view" id="v-set">
+  <h2>Sync and settings</h2>
+  <div class="card"><h3>Roster from Crewing Flight Deck</h3>
+   <p class="note" id="rosterStat"></p>
+   <label for="rosterIn">Paste the roster code</label><textarea id="rosterIn" placeholder="CFDROSTER1:…"></textarea>
+   <div class="row" style="margin-top:8px"><button class="pri" id="rosterGo">Load roster</button><a class="note" href="https://claude.ai/artifact/ELXhmLcYJzZptTKKMXwq57">Open Crewing Flight Deck</a></div>
+   <p class="note">The two apps can't read each other's saved data, so they pass codes. Crewing Flight Deck → Profile → Crew Portal has the buttons on that side.</p>
+  </div>
+  <div class="card"><h3>Updates sent to Crewing Flight Deck</h3><div id="sentList"></div></div>
+  <div class="card"><h3>You</h3>
+   <div class="grid2"><div><label for="myName">Name</label><input id="myName"></div><div><label for="senNo">Seniority number (787 first officers)</label><input type="number" id="senNo" min="1"></div><div><label for="senTot">First officers on the 787</label><input type="number" id="senTot" min="2"></div><div><label for="senDate">Seniority date</label><input type="date" id="senDate"></div></div>
+   <label class="row" style="font-weight:500;gap:8px;margin-top:14px"><input type="checkbox" id="instant" style="width:22px;min-height:22px"> Instant answers for leave and AI crew (simulation)</label>
+   <p class="note" id="storeNote"></p>
+   <div id="installW" hidden style="margin-top:10px"><button class="pri" id="installBtn">Install as desktop app</button></div>
+  </div>
+ </section>
+</main>
+
+<nav class="tabs" aria-label="Views">
+ <a href="#home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg><span>Home</span></a>
+ <a href="#bid"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Bid</span></a>
+ <a href="#swaps"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Swaps</span><i id="swapBadge" hidden></i></a>
+ <a href="#leave"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg><span>Leave</span></a>
+ <a href="#year"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Year</span></a>
+</nav>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const H=36e5,D=864e5,M=6e4,$=id=>document.getElementById(id);
+const CFD_URL='https://claude.ai/artifact/ELXhmLcYJzZptTKKMXwq57';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const hash=x=>{let h=2166136261;for(const c of String(x))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const rng=seed=>{let a=hash(seed);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+const shuffle=(r,a)=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
+const keyL=t=>new Date(t+4*H).toISOString().slice(0,10);
+const hm=t=>new Date(t+4*H).toISOString().slice(11,16);
+const hourL=t=>new Date(t+4*H).getUTCHours();
+const addDays=(k,n)=>new Date(Date.parse(k+'T00:00:00Z')+n*D).toISOString().slice(0,10);
+const mid=k=>Date.parse(k+'T00:00:00Z')-4*H;
+const fmt=(k,o={weekday:'short',day:'numeric',month:'short'})=>new Date(k+'T00:00:00Z').toLocaleDateString('en-GB',{...o,timeZone:'UTC'});
+const mName=mk=>fmt(mk+'-01',{month:'long',year:'numeric'}),mShort=mk=>fmt(mk+'-01',{month:'short'});
+const hrs=ms=>{const m=Math.round(ms/M);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const today=()=>keyL(Date.now());
+const dimOf=mk=>new Date(Date.UTC(+mk.slice(0,4),+mk.slice(5,7),0)).getUTCDate();
+const nextMk=mk=>addDays(mk+'-01',dimOf(mk)).slice(0,7);
+const dk=d=>keyL(d.start);
+const isFlt=d=>d&&(d.type==='FLT'||d.type==='POS');
+const TN={FLT:'a flight',POS:'positioning',ASB:'airport standby',HSB:'home standby',SIM:'a simulator',GND:'ground training',MED:'a medical',OFC:'an office day',OFF:'a day off',AL:'annual leave',SCK:'sick leave',LO:'a layover',REST:'post-trip rest'};
+const IATA={OMAA:'AUH',KBOS:'BOS',KIAD:'IAD',KORD:'ORD',KCLT:'CLT',CYYC:'YYC',YMML:'MEL',FAOR:'JNB',VHHH:'HKG',RKSI:'ICN',RPLL:'MNL',RCTP:'TPE',WMKK:'KUL',WIII:'CGK',WADD:'DPS',VTBS:'BKK',VTSP:'HKT',VVNB:'HAN',VRMM:'MLE',EKCH:'CPH',LSGG:'GVA',LFPG:'CDG',EHAM:'AMS',ULLI:'LED',UUEE:'SVO',EBBR:'BRU',GMMN:'CMN',EGCC:'MAN',LEBL:'BCN',EDDM:'MUC',EIDW:'DUB',LIRF:'FCO',LKPR:'PRG',LIMC:'MXP',EDDF:'FRA',KJFK:'JFK',WSSS:'SIN',LOWW:'VIE',DNMM:'LOS',DGAA:'ACC',FZAA:'FIH',VGHS:'DAC',VABB:'BOM',VIDP:'DEL',VOHS:'HYD'};
+const ia=c=>IATA[c]||c;
+const route=d=>{const l=d.legs||[];return l.length?[l[0].dep,...l.map(x=>x.arr)].map(ia).join('-'):''};
+
+/* Etihad 787 rotations from AUH, same table as Crewing Flight Deck: [out, back, icao, city, dest UTC offset, AUH dep, dest arr, dest dep, AUH arr, type, nights, crew hotel, stars] */
+const ROT=[
+ ['EY7','EY8','KBOS','Boston',-5,'08:45','13:40','15:40','12:55','B787-9 v3',2,'Hilton Boston Logan Airport',4],
+ ['EY5','EY6','KIAD','Washington',-5,'03:15','09:00','14:25','12:15','B787-9 v3',2,'Hyatt Regency Reston',4],
+ ['EY9','EY10','KORD','Chicago',-6,'02:35','07:35','13:15','12:35','B787-9 v3',2,"Hilton Rosemont Chicago O'Hare",4],
+ ['EY15','EY16','KCLT','Charlotte',-5,'02:55','09:35','14:15','12:35','B787-9 v3',2,'Le Méridien Charlotte',4],
+ ['EY29','EY30','CYYC','Calgary',-7,'02:25','07:40','13:00','12:55','B787-9',2,'Delta Hotels Calgary Downtown',4],
+ ['EY460','EY461','YMML','Melbourne',11,'20:35','16:45','18:05','01:10','B787-9',2,'Crown Promenade Melbourne',5],
+ ['EY747','EY748','FAOR','Johannesburg',2,'02:05','08:25','09:50','19:45','B787-9',1,'InterContinental Johannesburg Sandton Towers',5],
+ ['EY870','EY871','VHHH','Hong Kong',8,'21:10','08:40','19:45','00:30','B787-9',2,'Novotel Citygate Hong Kong',4],
+ ['EY826','EY827','RKSI','Seoul',9,'08:35','21:55','01:15','06:30','B787-9',3,'Grand Hyatt Seoul',5],
+ ['EY446','EY447','RPLL','Manila',8,'09:20','21:55','05:45','11:05','B787-9',2,'The Peninsula Manila',5],
+ ['EY898','EY899','RCTP','Taipei',8,'20:50','09:00','18:30','00:15','B787-10',2,'Novotel Taipei Taoyuan International Airport',4],
+ ['EY486','EY487','WMKK','Kuala Lumpur',8,'08:30','19:45','21:40','00:50','B787-10',1,'Sama-Sama Hotel KLIA',5],
+ ['EY474','EY475','WIII','Jakarta',7,'21:20','08:35','18:00','23:10','B787-9',2,'JW Marriott Hotel Jakarta',5],
+ ['EY478','EY479','WADD','Bali',8,'08:50','22:15','01:05','06:15','B787-9',2,'The Westin Resort Nusa Dua',5],
+ ['EY400','EY401','VTBS','Bangkok',7,'14:20','23:30','02:55','06:45','B787-10',2,'Novotel Bangkok Suvarnabhumi Airport',4],
+ ['EY412','EY413','VTSP','Phuket',7,'08:35','17:50','21:00','00:35','B787-10',1,'Novotel Phuket Kata Avista Resort',4],
+ ['EY430','EY431','VVNB','Hanoi',7,'08:50','18:10','20:10','00:40','B787-10',1,'Pan Pacific Hanoi',5],
+ ['EY378','EY379','VRMM','Malé',5,'23:55','05:05','09:35','12:45','B787-10',2,'Hulhule Island Hotel',4],
+ ['EY177','EY178','EKCH','Copenhagen',1,'02:45','06:50','10:15','19:30','B787-9',1,'Clarion Hotel Copenhagen Airport',4],
+ ['EY145','EY146','LSGG','Geneva',1,'02:25','06:20','09:55','19:05','B787-9',1,'InterContinental Geneva',5],
+ ['EY35','EY36','LFPG','Paris',1,'08:00','12:45','14:45','00:40','B787-9',1,'Pullman Paris Roissy CDG Airport',4],
+ ['EY41','EY42','EHAM','Amsterdam',1,'14:30','18:50','21:20','06:50','B787-9',1,'Hilton Amsterdam Airport Schiphol',4],
+ ['EY853','EY854','ULLI','St Petersburg',3,'02:50','09:15','11:20','19:15','B787-9',2,'Hotel Astoria St Petersburg',5],
+ ['EY843','EY844','UUEE','Moscow',3,'14:30','20:15','22:35','06:35','B787-10',1,'Radisson Collection Hotel Moscow',5],
+ ['EY57','EY58','EBBR','Brussels',1,'02:15','06:30','09:55','19:30','B787-10',1,'Sheraton Brussels Airport Hotel',4],
+ ['EY757','EY758','GMMN','Casablanca',1,'02:00','06:40','08:10','19:40','B787-10',1,'Hyatt Regency Casablanca',5],
+ ['EY73','EY74','EGCC','Manchester',0,'08:25','12:20','13:50','00:55','B787-10',2,'Radisson Blu Hotel Manchester Airport',4],
+ ['EY113','EY114','LEBL','Barcelona',1,'14:05','18:25','21:50','07:05','B787-10',1,'Hotel Arts Barcelona',5],
+ ['EY125','EY126','EDDM','Munich',1,'02:25','06:00','10:30','19:30','B787-10',1,'Hilton Munich Airport',5],
+ ['EY47','EY48','EIDW','Dublin',0,'14:00','18:10','19:45','07:05','B787-9',1,'Radisson Blu Hotel Dublin Airport',4],
+ ['EY85','EY86','LIRF','Rome',1,'02:10','05:30','10:15','19:20','B787-10',1,'Hilton Rome Airport',4],
+ ['EY155','EY156','LKPR','Prague',1,'03:05','06:40','10:20','19:15','B787-10',1,'Hilton Prague',5],
+ ['EY81','EY82','LIMC','Milan',1,'02:50','06:30','10:30','19:30','B787-9',1,'Sheraton Milan Malpensa Airport Hotel',5],
+ ['EY123','EY124','EDDF','Frankfurt',1,'14:25','18:15','21:30','06:40','B787-9',1,'Sheraton Frankfurt Airport Hotel',5],
+ ['EY3','EY4','KJFK','New York',-5,'09:25','15:00','22:00','19:40','B787-9',2,'Hilton New York JFK Airport',4],
+ ['EY406','EY407','VTBS','Bangkok',7,'08:30','17:45','20:50','00:30','B787-10',1,'Novotel Bangkok Suvarnabhumi Airport',4],
+ ['EY498','EY499','WSSS','Singapore',8,'22:05','09:45','19:25','23:00','B787-9',2,'Crowne Plaza Changi Airport',5],
+ ['EY153','EY154','LOWW','Vienna',1,'02:50','06:20','10:35','19:20','B787-9',1,'NH Vienna Airport Conference Center',4],
+ ['EY55','EY56','EBBR','Brussels',1,'14:25','19:00','20:50','06:45','B787-9',1,'Sheraton Brussels Airport Hotel',4],
+ ['EY781','EY782','DNMM','Lagos',1,'02:00','07:15','08:45','19:35','B787-9',1,'Radisson Blu Anchorage Hotel Lagos',5],
+ ['EY751','EY752','DGAA','Accra',0,'02:00','06:10','07:30','19:40','B787-9',2,'Kempinski Hotel Gold Coast City Accra',5],
+ ['EY797','EY798','FZAA','Kinshasa',1,'02:20','07:20','08:45','19:20','B787-9',2,'Pullman Kinshasa Grand Hotel',5],
+ ['EY382','EY383','VGHS','Dhaka',6,'14:00','20:40','22:00','01:15','B787-9'],
+ ['EY206','EY207','VABB','Mumbai',5.5,'21:20','02:05','04:40','06:25','B787-10'],
+ ['EY204','EY205','VABB','Mumbai',5.5,'14:20','19:00','23:00','00:50','B787-9'],
+ ['EY218','EY219','VIDP','Delhi',5.5,'22:10','03:00','04:35','06:55','B787-9'],
+ ['EY216','EY217','VIDP','Delhi',5.5,'14:30','19:20','22:05','00:25','B787-9'],
+ ['EY358','EY359','VOHS','Hyderabad',5.5,'14:30','19:30','21:15','23:45','B787-9']];
+const OPS={EY7:[{to:'2027-01-10'},{from:'2027-01-11',days:[1,3,5]}],EY15:[{to:'2026-12-15',days:[0,2,4]},{from:'2026-12-16',to:'2027-01-10'},{from:'2027-01-11',days:[0,2,4]}],EY29:[{days:[0,2,4]}],EY826:[{days:[1,3,5]}],EY898:[{to:'2027-01-24',days:[0,1,4]},{from:'2027-01-25'}],EY430:[{to:'2026-12-15',days:[0,1,6]},{from:'2026-12-16'}],EY853:[{days:[0,2]}],EY73:[{days:[0,2,4]}],EY35:[{days:[1]}],EY382:[{days:[1,3,5,6]}],EY3:[{from:'2026-12-15'}],EY406:[{from:'2026-12-14'}],EY177:[{to:'2026-12-14'}],EY145:[{to:'2027-01-31'}],EY123:[{to:'2026-12-14'},{from:'2027-01-11'}],EY498:[{from:'2027-01-11'}],EY153:[{from:'2027-01-11'}],EY55:[{from:'2026-12-15',to:'2027-01-31'}],EY781:[{from:'2027-03-23'}],EY751:[{from:'2027-03-24',days:[1,3,5]}],EY797:[{from:'2027-03-23',days:[2,4]}]};
+const inP=(x,k)=>(!x.from||k>=x.from)&&(!x.to||k<=x.to);
+const opOK=(fn,k)=>{const w=OPS[fn];if(!w)return true;const dw=new Date(k+'T00:00:00Z').getUTCDay();return w.some(x=>inP(x,k)&&(!x.days||x.days.includes(dw)))};
+const opWin=(fn,k)=>{const w=OPS[fn];return !w||w.some(x=>inP(x,k))};
+const ACT={'B787-9':{ty:'B787-9',seats:290,cfg:[0,28,262],cc:12},'B787-9 v3':{ty:'B787-9',seats:303,cfg:[0,32,271],cc:12},'B787-10':{ty:'B787-10',seats:327,cfg:[0,32,295],cc:14}};
+const REGS={'B787-9':['A6-BLA','A6-BLB','A6-BLC','A6-BLD','A6-BLE','A6-BLF','A6-BLG','A6-BLH','A6-BLI','A6-BLJ','A6-BLK','A6-BLL','A6-BLM','A6-BLN','A6-BLO','A6-BLP','A6-BLR','A6-BLS','A6-BLT','A6-BLU','A6-BLV'],'B787-9 v3':['A6-BNB','A6-BNC','A6-BND','A6-BNE','A6-BNF','A6-BNG','A6-BNH','A6-BNI','A6-BNJ','A6-BNK'],'B787-10':['A6-BMA','A6-BMB','A6-BMC','A6-BMD','A6-BME','A6-BMF','A6-BMG','A6-BMH','A6-BMI','A6-BMJ']};
+const CAPTA=['Capt. Faisal Al Hammadi','Capt. Marco Bianchi','Capt. Pieter van der Merwe','Capt. Sanjay Menon','Capt. Elena Petrova',"Capt. James O'Connor",'Capt. Khalid Al Suwaidi','Capt. Tomás Ribeiro','Capt. Ahmed Nasser','Capt. Lucy Hartmann','Capt. Rashid Al Mazrouei','Capt. Hamad Al Ketbi','Capt. Sofia Lindgren','Capt. Rajesh Iyer','Capt. Mohammed Al Shamsi','Capt. Andrea Rossi','Capt. Neil Fraser','Capt. Yusuf Demir','Capt. Claire Dubois','Capt. Saeed Al Nuaimi'];
+const CCA=['Aisha Rahman','Maria Santos','Priya Nair','Fatima El Idrissi','Jin Park','Thandi Dlamini','Elena Popescu','Lucas Costa','Wei Ling Tan','Kwame Mensah','Hana Ali','Chloe Brennan','Yuki Sato','Rohan Pillay','Ingrid Jensen','Grace Mwangi','Bruna Silva','Ana Kovač','Thu Nguyen','Daria Ionescu','Omar Haddad','Sara Lindqvist','Nour Khalil','Joseph Banda','Leila Farouk','Ana Lima','Kavya Reddy','Mehmet Kaya','Sophie Laurent','Zanele Khumalo','Irina Volkova','Diego Herrera','Mei Chen','Abena Owusu','Reem Saleh','Emma Walsh'];
+const RPF=['FO Karan Malhotra','FO Lukas Schneider','FO Tariq Al Hosani','FO Sipho Ndlovu','FO Anna Kowalczyk','SFO Mateo García','FO Ryan Mitchell','SFO Aditi Sharma','FO Hassan Al Marzooqi','FO Oliver Grant'];
+const AIFO=['SFO Mateo García','FO Ryan Mitchell','SFO Aditi Sharma','FO Hassan Al Marzooqi','FO Oliver Grant','SFO Nadia Benali','FO Viktor Hansen','FO Joel Tan','SFO Rania Haddad','FO Karan Malhotra','FO Lukas Schneider','FO Sipho Ndlovu','FO Anna Kowalczyk','FO Tariq Al Hosani'];
+/* how many first officers want each destination (0-1): leisure and long layovers high, India and Africa turns low */
+const POP={KBOS:.7,KIAD:.62,KORD:.68,KCLT:.55,CYYC:.6,KJFK:.85,YMML:.88,FAOR:.72,VHHH:.75,RKSI:.82,RPLL:.5,RCTP:.6,WMKK:.55,WIII:.45,WADD:.95,VTBS:.7,VTSP:.86,VVNB:.6,VRMM:.92,EKCH:.66,LSGG:.8,LFPG:.85,EHAM:.75,ULLI:.5,UUEE:.42,EBBR:.55,GMMN:.55,EGCC:.6,LEBL:.86,EDDM:.75,EIDW:.6,LIRF:.82,LKPR:.75,LIMC:.8,EDDF:.55,WSSS:.8,LOWW:.7,DNMM:.25,DGAA:.35,FZAA:.2,VGHS:.1,VABB:.2,VIDP:.2,VOHS:.15};
+const stand=r=>{const g=[['A',1,9],['B',10,26],['C',27,42],['D',43,49]][Math.floor(r()*4)];return g[0]+(g[1]+Math.floor(r()*(g[2]-g[1]+1)))};
+
+/* rest rules, same as Crewing Flight Deck (EASA-style recovery nights at base, 12 h minimum) */
+const TZOF={};ROT.forEach(R=>TZOF[R[2]]=R[4]-4);
+const tripsOf=L=>{const g={};L.filter(isFlt).forEach(d=>{const k=d.tid||d.id;(g[k]??=[]).push(d)});return Object.entries(g).map(([tid,F])=>{F.sort((a,b)=>a.start-b.start);const m=F[0].m||{},dst=m.dest||F[0].legs?.[0]?.arr;
+ return{tid,s:F[0].start,e:F.at(-1).end,tzd:m.tzd??TZOF[dst]??0,n:m.nts??(F.length>1?1:0),el:(F.at(-1).start-F[0].start)/H,city:m.destCity||'',F}})};
+const lnights=(a,b)=>{let c=0;for(let k=addDays(keyL(a),-1);k<=keyL(b);k=addDays(k,1)){const w0=mid(k)+22*H,w1=w0+10*H;if(Math.min(b,w1)-Math.max(a,w0)>=8*H)c++}return c};
+const tzNights=(z,el)=>{z=Math.abs(z);if(z<4)return 0;const c=el<48?0:el<72?1:el<96?2:3;return(z<=6?[2,2,3,3]:z<=9?[2,3,3,4]:[2,3,4,5])[c]};
+const dirOf=z=>Math.abs(z)<1?0:Math.sign(z);
+const needN=(A,B)=>{let q=tzNights(A.tzd,A.el);if(B&&Math.abs(A.tzd)>=4&&Math.abs(B.tzd)>=4&&dirOf(A.tzd)!==dirOf(B.tzd))q=Math.max(q,3);
+ if(A.n>=1)q=Math.max(q,B&&dirOf(A.tzd)&&dirOf(B.tzd)&&dirOf(A.tzd)!==dirOf(B.tzd)?2:1);return q};
+const pairOK=(A,B)=>A.e<=B.s?(B.s-A.e>=12*H&&lnights(A.e,B.s)>=needN(A,B)):(A.s-B.e>=12*H&&lnights(B.e,A.s)>=needN(B,A));
+
+/* month trip pool: every 787 rotation on every day it operates */
+function pairing(R,k){const[o,rt,ap,city,tz,d,a,rd,ra,ac,nn,hn,hs]=R,n=nn||0,T=(t,z)=>Date.parse(k+'T'+t+':00Z')-z*H,md=x=>((x%D)+D)%D;
+ const oo=T(d,4),on=oo+md(T(a,tz)-oo);let ro=T(rd,tz)+n*D;while(ro<on+30*M)ro+=D;const rn=ro+md(T(ra,4)-T(rd,tz));
+ const rep=oo-75*M,end=rn+30*M,fd=n?Math.max(on+30*M-rep,end-(ro-75*M)):end-rep;if(fd>18*H)return null;
+ const p={pid:o+'_'+k,fn:o,rt,ap,city,tz,k,n,ac,hn:hn||'',hs:hs||0,oo,on,ro,rn,rep,end,blk:(on-oo)+(rn-ro),fd,el:n?(ro-75*M-rep)/H:0};
+ let v=POP[ap]??.5;const dw=new Date(k+'T00:00:00Z').getUTCDay();if(dw===4||dw===5)v+=.05;if(n>=2)v+=.05;if(hourL(rep)<5)v-=.08;if(k.slice(5)>='12-20'||k.slice(5)<='01-03')v+=.06;p.pop=Math.max(.05,Math.min(.98,v));return p}
+const poolC={};
+function pool(mk){if(poolC[mk])return poolC[mk];const out=[];for(let i=0;i<dimOf(mk);i++){const k=addDays(mk+'-01',i);for(const R of ROT){if(!opOK(R[0],k)||!opWin(R[0],addDays(k,R[10]||0)))continue;const p=pairing(R,k);if(p)out.push(p)}}return poolC[mk]=out}
+const asTrip=p=>({s:p.rep,e:p.end,tzd:p.tz-4,n:p.n,el:p.el,city:p.city});
+const daysOf=(s,e)=>{const r=[];for(let k=keyL(s);k<=keyL(e-1);k=addDays(k,1))r.push(k);return r};
+
+/* a pairing as Crewing Flight Deck duties */
+function tripDuties(p,fo,seed){const r=rng(seed||p.pid),tid=uid(),A=ACT[p.ac],reg=pick(r,REGS[p.ac]||['Reg TBA']),cc=shuffle(r,CCA).slice(0,A.cc),nr=p.fd>16*H?2:p.fd>13*H?1:0;
+ const crew=[{r:'CPT',n:pick(r,CAPTA)},{r:'FO',n:fo},...shuffle(r,RPF).filter(x=>x!==fo).slice(0,nr).map(n=>({r:'RP',n})),...cc.map((n,i)=>({r:i?'CC':'CSM',n}))];
+ const base={tail:reg,ac:A.ty,client:'',kind:'Airline',crew,pax:[],paxCount:Math.round(A.seats*(.72+r()*.26)),seats:A.seats,cfg:A.cfg,destCity:p.city,dest:p.ap,tzd:p.tz-4,nts:p.n,catering:'Crew meals: '+pick(r,['two hot meals and a snack box','crew meal from the business-class menu','hot meal, fruit and a sandwich box'])};
+ const note='Etihad 787 schedule · from Crew Portal'+(nr?' · '+(nr+2)+'-pilot augmented crew':''),L1={dep:'OMAA',arr:p.ap,off:p.oo,on:p.on},L2={dep:p.ap,arr:'OMAA',off:p.ro,on:p.rn},out=[];
+ if(!p.n)out.push({id:uid(),type:'FLT',start:p.rep,end:p.end,legs:[L1,L2],m:{...base,trip:p.fn+'/'+p.rt.slice(2),gate:stand(r),hotel:null,transport:'Crew transport home',depFbo:'Zayed International · Terminal A · crew centre',arrFbo:'Abu Dhabi · Terminal A',tech:[{apt:p.ap,fbo:p.city+' · gate turnaround',turn:true,tasks:'Turnaround: crew stay on board, walkaround and refuel'}]},note,tid});
+ else{out.push({id:uid(),type:'FLT',start:p.rep,end:p.on+30*M,legs:[L1],m:{...base,trip:p.fn,gate:stand(r),hotel:{n:p.hn,s:p.hs,city:p.city,nights:p.n,ref:'EYC-'+(10000+Math.floor(r()*89999))},transport:'Crew bus to '+p.hn,depFbo:'Zayed International · Terminal A · crew centre',arrFbo:p.city+' arrivals · crew bus to the hotel',tech:[]},note,tid});
+  const ks=[];for(let k=addDays(keyL(p.rep),1);k<keyL(p.ro-75*M);k=addDays(k,1))ks.push(k);if(ks.length)out.push({id:uid(),type:'LO',start:mid(ks[0]),end:mid(ks[0])+ks.length*D,legs:[],note:p.city,tid});
+  out.push({id:uid(),type:'FLT',start:p.ro-75*M,end:p.end,legs:[L2],m:{...base,trip:p.rt,gate:'',hotel:null,transport:'Crew transport home',depFbo:p.city+' · crew briefing at the gate',arrFbo:'Abu Dhabi · Terminal A',tech:[]},note,tid})}
+ return out}
+const summ=L=>{const F=L.filter(isFlt).sort((a,b)=>a.start-b.start);if(!F.length)return null;const m=F[0].m||{},ap=m.dest||F[0].legs[0]?.arr,n=m.nts??(F.length>1?Math.max(1,daysOf(F[0].start,F.at(-1).start).length-1):0);
+ return{trip:F.map(f=>f.m?.trip||'').filter(Boolean).join(' · '),city:m.destCity||ia(ap),ap,k:keyL(F[0].start),n,rep:F[0].start,end:F.at(-1).end,blk:F.reduce((a,f)=>a+(f.legs||[]).reduce((b,l)=>b+l.on-l.off,0),0),ac:m.ac||'',pop:POP[ap]??.5}};
+const sumLine=s=>`${fmt(s.k)} · ${s.n?s.n+' night'+(s.n>1?'s':''):'turnaround'} · report ${hm(s.rep)} · ${hrs(s.blk)} block`;
+
+/* ---------- state ---------- */
+const DEF={name:'',sen:628,senN:640,senDate:'2026-12-01',bids:{},leave:[],outbox:[],applied:{},aiDone:{},aiOff:{},instant:false,welcomed:false};
+let S=JSON.parse(JSON.stringify(DEF)),ROSTER=null,AW={},swapTab='board';
+const store={db:null,id:null,q:{},t:{},
+ async init(){try{this.db=await claude.use('db')}catch(e){this.db=null}if(this.db){try{const u=await claude.use('user');this.id=u?await u.id():null}catch(e){this.id=null}}if(!this.id)this.db=null},
+ ref(n){return this.db.collection('data/users/'+this.id).doc(n)},
+ async load(n){if(this.db){try{const s=await Promise.race([this.ref(n).get(),new Promise((_,j)=>setTimeout(()=>j('t'),10000))]);if(s&&s.exists)return JSON.parse(JSON.stringify(s.data()))}catch(e){}}try{return JSON.parse(localStorage.getItem('cp-'+n))}catch(e){return null}},
+ save(n,v){const j=JSON.stringify(v);try{localStorage.setItem('cp-'+n,j)}catch(e){}if(!this.db)return;clearTimeout(this.t[n]);this.t[n]=setTimeout(()=>{this.q[n]=(this.q[n]||Promise.resolve()).then(()=>this.ref(n).set(JSON.parse(j))).catch(()=>toast('Could not save to your account. Kept on this device.'))},500)}};
+const saveS=()=>store.save('state',S),saveR=()=>store.save('roster',ROSTER||{duties:[]}),saveA=mk=>store.save('award-'+mk,AW[mk]||{});
+function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),4500)}
+const senPct=()=>Math.max(0,Math.min(1,(S.sen-1)/Math.max(1,S.senN-1)));
+const myName=()=>S.name||'You';
+const rosterD=()=>ROSTER?.duties||[];
+
+/* ---------- codes between the two apps ---------- */
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s))));
+const cleanD=L=>(Array.isArray(L)?L:[]).filter(d=>d&&typeof d==='object'&&TN[d.type]&&Number.isFinite(d.start)&&Number.isFinite(d.end)&&d.end>d.start).map(d=>({...d,legs:(Array.isArray(d.legs)?d.legs:[]).filter(l=>l&&Number.isFinite(l.off)&&Number.isFinite(l.on)&&typeof l.dep==='string'&&typeof l.arr==='string')}));
+function loadRoster(txt){txt=String(txt||'').trim();let o;try{o=txt.startsWith('CFDROSTER1:')?b64d(txt.slice(11)):JSON.parse(txt)}catch(e){toast('That code could not be read. Copy it again from Crewing Flight Deck.');return false}
+ if(!Array.isArray(o?.duties)){toast('That is not a roster code.');return false}
+ const now=Date.now();ROSTER={duties:cleanD(o.duties).filter(d=>d.end>now-45*D).map(d=>d.m?.crew?{...d,m:{...d.m,crew:d.m.crew.slice(0,8)}}:d),genMonths:Array.isArray(o.genMonths)?o.genMonths.map(String):[],at:now};
+ if(!S.name&&typeof o.name==='string')S.name=o.name.slice(0,60);
+ saveR();saveS();render();toast(`Roster loaded: ${ROSTER.duties.length} duties`);return true}
+/* apply an update to the local copy, the same way Crewing Flight Deck will */
+function applyLocal(op){if(!ROSTER)ROSTER={duties:[],genMonths:[],at:Date.now()};const R=ROSTER;
+ if(op.op==='month'){const early=new Set(R.duties.filter(d=>dk(d).slice(0,7)<op.mk&&d.tid).map(d=>d.tid));R.duties=R.duties.filter(d=>dk(d).slice(0,7)!==op.mk||(d.tid&&early.has(d.tid)));R.duties.push(...op.duties);if(!R.genMonths.includes(op.mk))R.genMonths.push(op.mk)}
+ if(op.op==='swap'){R.duties=R.duties.filter(d=>!(op.removeTid&&d.tid===op.removeTid));const add=op.add||[];R.duties=R.duties.filter(d=>!(['OFF','HSB','ASB','REST'].includes(d.type)&&add.some(a=>a.start<d.end&&d.start<a.end)));R.duties.push(...add)}
+ saveR()}
+function queue(op){op.sid=uid();op.at=Date.now();S.outbox.push(op);applyLocal(op);saveS();renderOutbox()}
+function renderOutbox(){const un=S.outbox.filter(o=>!o.sent),B=$('outbox');B.hidden=!un.length;if(!un.length)return;
+ B.innerHTML=`<b>${un.length} update${un.length>1?'s':''} waiting for Crewing Flight Deck</b><span>${un.map(o=>esc(o.note?.title||'Update')).join(' · ')}</span><span class="note" style="color:inherit;opacity:.85">Copy the code, then in Crewing Flight Deck go to Profile → Crew Portal, paste it and tap Apply update.</span><div class="row"><button class="gold" id="obCopy">Copy update code</button><a href="${CFD_URL}" style="color:inherit">Open Crewing Flight Deck</a></div>`;
+ $('obCopy').onclick=async e=>{const code='CFDSYNC1:'+b64e({v:1,from:'Crew Portal',ops:un.map(({sent,...o})=>o)});if(await copyT(code,e.target)){un.forEach(o=>o.sent=Date.now());saveS();setTimeout(()=>{renderOutbox();renderSet()},1600)}}}
+async function copyT(t,btn){try{if(window.AndroidBridge){AndroidBridge.copy(t);const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1500);return true}await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1500);return true}catch(e){openDlg(`<h3>Copy this code</h3><p class="note">Copying was blocked here. Select all of it and copy.</p><textarea style="min-height:180px" readonly>${esc(t)}</textarea><div class="row" style="margin-top:10px"><button data-close>Done</button></div>`);return true}}
+
+/* ---------- bid window ---------- */
+const curMk=()=>today().slice(0,7),bidMk=()=>nextMk(curMk());
+const winOpen=mk=>mid(addDays(mk+'-01',-dimOf(addDays(mk+'-01',-1).slice(0,7)))),winClose=mk=>mid(addDays(mk+'-01',-dimOf(addDays(mk+'-01',-1).slice(0,7))+10));
+const published=mk=>!!ROSTER?.genMonths?.includes(mk)&&!AW[mk];
+const bidOf=mk=>S.bids[mk]??={want:[],avoid:[],len:'mix',time:'any',block:'mid',pat:'group',off:[]};
+
+/* demand for a calendar day: how many pilots want it off */
+function demand(k){const md=k.slice(5),dw=new Date(k+'T00:00:00Z').getUTCDay();let v=(dw===5||dw===6)?.45:.25,why='';
+ if(md>='06-20'&&md<='08-31'){v=.9;why='summer school holidays'}else if(md>='12-15'||md<='01-06'){v=.9;why='Christmas and New Year'}
+ else if(md>='03-08'&&md<='03-13'){v=.65;why='Eid al-Fitr (date approximate)'}else if(md>='03-22'&&md<='04-04'){v=.6;why='spring school break'}else if(md>='05-14'&&md<='05-20'){v=.65;why='Eid al-Adha (date approximate)'}
+ return{v,why}}
+
+/* ---------- the award ---------- */
+function runAward(mk){const b=bidOf(mk),sp=senPct(),r=rng('award'+mk+S.sen+(S.reseed?.[mk]||0)),P=pool(mk),first=mk+'-01',dim=dimOf(mk),keys=Array.from({length:dim},(_,i)=>addDays(first,i));
+ const R=rosterD(),early=new Set(R.filter(d=>dk(d).slice(0,7)<mk&&d.tid).map(d=>d.tid)),carry=R.filter(d=>dk(d).slice(0,7)===mk&&d.tid&&early.has(d.tid));
+ const busy=new Set(),note={};carry.forEach(d=>daysOf(d.start,d.end).forEach(k=>busy.add(k)));
+ const prevTrips=tripsOf(R.filter(d=>dk(d).slice(0,7)<mk||carry.includes(d))).filter(T=>T.e>mid(first)-6*D);
+ const out=[],tag=d=>(d.gen=mk,d);
+ /* approved leave */
+ let alDays=0;for(const L of S.leave.filter(x=>x.status==='approved'))for(let k=L.from;k<=L.to;k=addDays(k,1))if(k.slice(0,7)===mk&&!busy.has(k)){busy.add(k);alDays++;out.push(tag({id:uid(),type:'AL',start:mid(k),end:mid(k)+D,legs:[],note:'Annual leave · approved in Crew Portal'}))}
+ /* day-off requests, granted by seniority */
+ const offRes=[];for(const k of [...b.off].sort()){if(k.slice(0,7)!==mk)continue;const dm=demand(k),p=Math.min(.92,dm.v*(.2+.8*sp)*.85+.04),ok=!busy.has(k)&&rng('off'+k+S.sen)()>=p;
+  offRes.push({k,ok,why:busy.has(k)?'already taken by leave or a trip from last month':ok?'granted':`refused: ${Math.round(p*100)}% of first officers at your seniority lose this date${dm.why?' ('+dm.why+')':''}`});if(ok){busy.add(k);out.push(tag({id:uid(),type:'OFF',start:mid(k),end:mid(k)+D,legs:[],note:'Requested day off · granted in bid award'}))}}
+ /* which trips are still there when your turn comes */
+ const gone=p=>rng('gone'+p.pid+S.sen)()<p.pop*(.25+.75*sp),avail=P.filter(p=>!gone(p));
+ const want=new Set(b.want),avoid=new Set(b.avoid),scl=(dim-alDays)/dim,bands=({low:[70,75],mid:[75,80],high:[80,85]}[b.block]||[75,80]).map(x=>x*scl),tgt=(bands[0]+r()*(bands[1]-bands[0]))*H,tgtOff=Math.round(10*(dim-alDays)/dim);
+ const score=p=>{let s=r()*1.2+(p.blk/H)/(daysOf(p.rep,p.end).length+(Math.abs(p.tz-4)>=4?2:p.n?1:0))*.35;if(want.has(p.ap))s+=4;if(avoid.has(p.ap))s-=9;if(b.len==='short')s+=p.n===0?1.5:-1;else if(b.len==='long')s+=p.n>=2?2:p.n===1?.4:-1.5;else s+=p.n===1?.4:0;const h=hourL(p.rep);if(b.time==='noearly'&&h>=0&&h<6)s-=2.5;if(b.time==='nolate'&&(hourL(p.oo)>=22||h<3))s-=2.5;return s};
+ const chosen=[],taken=[];let bl=0;const used={};
+ const tryAdd=(p,why)=>{const ds=daysOf(p.rep,p.end);if(ds.some(k=>busy.has(k)||k<first))return false;if(keyL(p.end-1)>addDays(first,dim+1))return false;if(bl+p.blk>85*H)return false;
+  const T=asTrip(p);if(![...prevTrips,...chosen.map(c=>asTrip(c.p))].every(U=>pairOK(U,T)))return false;
+  const rq=A=>Math.abs(A.tzd)>=4?2:A.n?1:0,estRest=[...chosen.map(c=>asTrip(c.p)),T].reduce((a,A)=>a+rq(A),0),needOff=Math.max(0,tgtOff-offRes.filter(x=>x.ok).length);if(busy.size+ds.length+estRest+needOff>dim)return false;
+  ds.forEach(k=>busy.add(k));chosen.push({p,why});bl+=p.blk;used[p.ap]=(used[p.ap]||0)+1;return true};
+ const ranked=avail.map(p=>({p,s:score(p)})).sort((a,b)=>b.s-a.s);
+ for(const {p,s} of ranked){if(bl>=tgt)break;if(s<-4)continue;if((used[p.ap]||0)>=(want.has(p.ap)?2:1))continue;tryAdd(p,'bid')}
+ if(bl<bands[0]*H)for(const p of shuffle(r,avail).sort((a,b)=>b.blk-a.blk)){if(bl>=bands[0]*H)break;if((used[p.ap]||0)>=2)continue;tryAdd(p,'company')}
+ chosen.sort((a,b)=>a.p.rep-b.p.rep);
+ for(const c of chosen)tripDuties(c.p,myName(),'aw'+c.p.pid+S.sen).forEach(d=>out.push(tag(d)));
+ /* recovery rest at base */
+ const all=[...prevTrips,...chosen.map(c=>asTrip(c.p))].sort((a,b)=>a.s-b.s);let restN=0;
+ all.forEach((A,i)=>{const q=needN(A,all[i+1]);if(!q)return;const ks=[];for(let j=1;j<=q;j++){const k=addDays(keyL(A.e),j);if(k.slice(0,7)===mk&&!busy.has(k))ks.push(k)}ks.forEach(k=>{busy.add(k);restN++;out.push(tag({id:uid(),type:'REST',start:mid(k),end:mid(k)+D,legs:[],note:q+' local night'+(q>1?'s':'')+' at base after '+A.city+(Math.abs(A.tzd)>=4?' · time-zone recovery':' · post-layover rest')}))})});
+ /* days off to at least 10, then standbys, the rest off */
+ let off=offRes.filter(x=>x.ok).length;
+ for(let a=0;a<400&&off<tgtOff;a++){const len=Math.min(tgtOff-off,b.pat==='spread'||a>200?1:2+Math.floor(r()*3)),i=Math.floor(r()*dim),ks=keys.slice(i,i+len);if(ks.length<len||ks.some(k=>busy.has(k)))continue;ks.forEach(k=>busy.add(k));out.push(tag({id:uid(),type:'OFF',start:mid(ks[0]),end:mid(ks[0])+len*D,legs:[]}));off+=len}
+ const sbT=Math.round(3+5*sp);let sb=0;
+ for(const k of shuffle(r,keys.filter(k=>!busy.has(k)))){if(sb<sbT){const asb=r()<.3;busy.add(k);sb++;out.push(tag({id:uid(),type:asb?'ASB':'HSB',start:mid(k)+(asb?5:4)*H,end:mid(k)+(asb?15:16)*H,legs:[],note:asb?'AUH crew centre':'Home standby'}))}else{busy.add(k);off++;out.push(tag({id:uid(),type:'OFF',start:mid(k),end:mid(k)+D,legs:[],note:''}))}}
+ const wantRes=[...want].map(ap=>{const inM=P.filter(p=>p.ap===ap),av=inM.filter(p=>!gone(p));return{ap,city:inM[0]?.city||ROT.find(x=>x[2]===ap)?.[3]||ap,inM:inM.length,av:av.length,got:chosen.filter(c=>c.p.ap===ap).length}});
+ AW[mk]={at:Date.now(),duties:out,rep:{bl,trips:chosen.length,company:chosen.filter(c=>c.why==='company').map(c=>c.p.city),off,sb,rest:restN,al:alDays,offRes,wantRes,availPct:Math.round(avail.length/Math.max(1,P.length)*100),avoidHit:chosen.filter(c=>avoid.has(c.p.ap)).map(c=>c.p.city),sen:S.sen,senN:S.senN},sent:false};
+ saveA(mk);return AW[mk]}
+
+/* ---------- views ---------- */
+function renderWho(){$('who').innerHTML=`${esc(myName())} · B787 First Officer · AUH · <b>Seniority ${S.sen}/${S.senN}</b>`}
+function renderHome(){const mk=bidMk(),o=winOpen(mk),c=winClose(mk),now=Date.now(),aw=AW[mk];let h;
+ if(aw)h=`<span class="note">${esc(mName(mk))} bid</span><div class="big">Awarded</div><span>${aw.rep.trips} trips · ${hrs(aw.rep.bl)} block · ${aw.rep.off} days off · ${aw.rep.sb} standbys</span><div class="row"><button class="gold" data-go="bid">See your award</button></div>`;
+ else if(published(mk))h=`<span class="note">${esc(mName(mk))}</span><div class="big">Already published</div><span>Crewing Flight Deck has published this month without a bid. Bids for ${esc(mName(nextMk(mk)))} open on 1 ${esc(mShort(mk))}.</span>`;
+ else{const left=c-now,pc=Math.max(0,Math.min(100,(now-o)/(c-o)*100)),d=Math.floor(left/D),hh=Math.floor(left%D/H);
+  h=left>0?`<span class="note">${esc(mName(mk))} bid window · closes ${esc(fmt(keyL(c-1),{weekday:'long',day:'numeric',month:'long'}))} 23:59</span><div class="big t">${d} days ${hh} h left</div><div class="bar"><i style="width:${pc}%"></i></div><span>${b2txt(bidOf(mk))}</span><div class="row"><button class="gold" data-go="bid">Edit your bid</button></div><span class="note">The roster is built after bidding closes and comes out in Crewing Flight Deck between the 17th and 19th.</span>`
+  :`<span class="note">${esc(mName(mk))}</span><div class="big">Bidding closed</div><div class="row"><button class="gold" data-go="bid">Run the award</button></div>`}
+ $('clock').innerHTML=h;
+ const used=leaveUsed(),pend=S.leave.filter(x=>x.status==='pending').length;
+ $('homeLeave').innerHTML=`<h3>Annual leave 2027</h3><div class="tiles" style="margin-top:4px"><div><span>Left</span><b>${42-used}</b></div><div><span>Approved</span><b>${used}</b></div><div><span>Waiting</span><b>${pend}</b></div></div><div class="row" style="margin-top:10px"><button data-go="leave">Apply for leave</button></div>`;
+ const mine=SW.list.filter(s=>s.uid===store.id&&s.status==='open'),offers=SW.offers.filter(f=>f.status==='pending'&&mine.some(s=>s.id===f.swapId)).length+mine.reduce((a,s)=>a+(S.aiOff[s.id]&&!S.aiOff[s.id].done?1:0),0);
+ $('homeSwap').innerHTML=`<h3>Swap board</h3><div class="tiles" style="margin-top:4px"><div><span>On the board</span><b>${boardItems().length}</b></div><div><span>Your posts</span><b>${mine.length}</b></div><div><span>Offers to you</span><b>${offers}</b></div></div><div class="row" style="margin-top:10px"><button data-go="swaps">Open the board</button></div>`;
+ const sp=senPct();
+ $('homeSen').innerHTML=`<h3>Your seniority <small>first month on the line, ${esc(fmt(S.senDate,{month:'long',year:'numeric'}))}</small></h3><div class="senbar"><i style="left:calc(${sp*100}% - 2px)"></i></div><div class="row note" style="justify-content:space-between"><span>Most senior</span><span>Most junior</span></div>
+ <p style="margin:8px 0 0">You're number <b>${S.sen}</b> of ${S.senN} first officers on the 787, in the bottom ${Math.max(1,Math.round((1-sp)*100))}%. Bids are awarded strictly in seniority order, so by the time your turn comes most of the popular trips (Bali, Malé, Melbourne, Phuket, Paris, Barcelona) are gone, popular dates off are hard to hold, and you get more standbys. Expect India and Africa turns and the leftovers, and use the swap board to trade up. Seniority improves as you move up the list and new pilots join below you.</p>`}
+const b2txt=b=>{const w=b.want.map(a=>cityOf(a)),parts=[];if(w.length)parts.push('Wants '+w.slice(0,4).join(', ')+(w.length>4?' +'+(w.length-4):''));if(b.avoid.length)parts.push('avoids '+b.avoid.length);if(b.off.length)parts.push(b.off.length+' day-off request'+(b.off.length>1?'s':''));return esc(parts.join(' · ')||'No preferences yet: you will get whatever is left.')};
+const cityOf=ap=>(ROT.find(x=>x[2]===ap)||[])[3]||ia(ap);
+function renderBid(){const mk=bidMk(),b=bidOf(mk),aw=AW[mk],now=Date.now(),open=now>=winOpen(mk);
+ $('bidTitle').textContent=`Bid · ${mName(mk)}`;
+ if(published(mk)){$('bidSub').textContent=`Crewing Flight Deck already published ${mName(mk)}. Bids for ${mName(nextMk(mk))} open on 1 ${mShort(mk)}.`;$('bidForm').hidden=true;$('bidResult').innerHTML='';return}
+ $('bidSub').innerHTML=aw?'Awarded. Bidding is closed for this month.':open?`Bid window open until ${esc(fmt(keyL(winClose(mk)-1),{weekday:'short',day:'numeric',month:'short'}))} 23:59 Abu Dhabi time. Awarded in seniority order: you are ${S.sen} of ${S.senN}.`:`Opens ${esc(fmt(keyL(winOpen(mk))))}.`;
+ $('bidForm').hidden=!!aw;
+ if(!aw){const P=pool(mk),aps=[...new Map(P.map(p=>[p.ap,p])).values()].sort((a,b)=>a.city.localeCompare(b.city));
+  $('destChips').innerHTML=aps.map(p=>{const st=b.want.includes(p.ap)?'want':b.avoid.includes(p.ap)?'avoid':'';return `<button class="chip ${st}" data-ap="${esc(p.ap)}" aria-pressed="${st?'true':'false'}" title="${esc(p.city)}">${esc(p.city)}${p.n?'':' ↺'}</button>`}).join('');
+  [['segLen','len'],['segTime','time'],['segBlock','block'],['segPat','pat']].forEach(([id,k])=>$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===b[k])));
+  $('offDate').min=mk+'-01';$('offDate').max=mk+'-'+String(dimOf(mk)).padStart(2,'0');
+  $('offList').innerHTML=b.off.length?b.off.sort().map(k=>`<button data-off="${esc(k)}" aria-label="Remove ${esc(fmt(k))}">${esc(fmt(k))} ×</button>`).join(''):'<span class="note">None yet. ↺ marks a same-day turnaround.</span>'}
+ $('bidResult').innerHTML=aw?awardHTML(mk,aw):''}
+function awardHTML(mk,aw){const R=aw.rep,first=mk+'-01',dim=dimOf(mk),pad=new Date(first+'T00:00:00Z').getUTCDay(),byDay={};
+ aw.duties.forEach(d=>daysOf(d.start,d.end).forEach(k=>{if(!byDay[k]||isFlt(d))byDay[k]=d}));
+ const cell=k=>{const d=byDay[k];if(!d)return`<div><b>${+k.slice(8)}</b></div>`;const lab=isFlt(d)?ia(d.m?.dest||d.legs[0]?.arr):d.type==='LO'?esc(d.note||''):d.type==='AL'?'LEAVE':d.type==='REST'?'REST':d.type==='OFF'?'OFF':d.type==='ASB'?'ASBY':d.type==='HSB'?'HSBY':d.type;return`<div class="${esc(d.type)}"><b>${+k.slice(8)}</b>${esc(lab)}</div>`};
+ const L=[...R.wantRes.map(w=>[w.got?'ok':w.av?'gold':'bad',`${w.city}: ${w.got?`awarded ${w.got} trip${w.got>1?'s':''}`:w.av?`${w.av} of ${w.inM} still there at your turn, but none fitted your line`:`all ${w.inM} taken by more senior first officers`}`]),
+  ...R.offRes.map(o=>[o.ok?'ok':'bad',`Day off ${fmt(o.k)}: ${o.why}`]),
+  ...(R.company.length?[['gold',`Company-assigned to reach minimum hours: ${R.company.join(', ')}`]]:[]),...(R.avoidHit.length?[['bad',`Given despite your avoid list: ${R.avoidHit.join(', ')}`]]:[])];
+ const trips=aw.duties.filter(d=>isFlt(d)&&d.legs[0]?.dep==='OMAA').sort((a,b)=>a.start-b.start);
+ return `<div class="card"><h3>${esc(mName(mk))} award <small>seniority ${R.sen}/${R.senN} · ${R.availPct}% of trips left at your turn</small></h3>
+ <div class="tiles"><div><span>Block</span><b class="t">${hrs(R.bl)}</b></div><div><span>Trips</span><b>${R.trips}</b></div><div><span>Days off</span><b>${R.off}</b></div><div><span>Standbys</span><b>${R.sb}</b></div><div><span>Rest days</span><b>${R.rest}</b></div>${R.al?`<div><span>Leave</span><b>${R.al}</b></div>`:''}</div>
+ <div class="strip" style="margin-top:12px">${['S','M','T','W','T','F','S'].map(x=>`<div class="pad note" style="min-height:0;text-align:center">${x}</div>`).join('')}${'<div class="pad"></div>'.repeat(pad)}${Array.from({length:dim},(_,i)=>cell(addDays(first,i))).join('')}</div>
+ <h3 style="margin-top:16px">How your bid went</h3><ul class="res">${L.map(([c,t])=>`<li><span class="pill ${c}">${c==='ok'?'Got it':c==='bad'?'No':'Note'}</span><span>${esc(t)}</span></li>`).join('')||'<li><span class="note">No preferences were bid.</span></li>'}</ul>
+ <h3 style="margin-top:16px">Your trips</h3>${trips.map(f=>{const s=summ(aw.duties.filter(x=>x.tid===f.tid));return`<div class="tc" style="margin-top:8px"><div><div class="rt">AUH–${esc(ia(s.ap))} <span class="note" style="font-size:15px">${esc(s.city)}</span></div><div class="note">${esc(s.trip)} · ${esc(sumLine(s))}</div></div></div>`}).join('')}
+ <div class="row" style="margin-top:14px">${aw.sent?`<span class="pill ok">Sent to Crewing Flight Deck</span>`:`<button class="gold" id="sendAw">Send to Crewing Flight Deck</button>`}<button id="reAw">Reset award (simulation)</button></div></div>`}
+function sendAward(mk){const aw=AW[mk];if(!aw||aw.sent)return;queue({op:'month',mk,duties:aw.duties,note:{title:`${mName(mk)} roster awarded`,body:`Bid award from Crew Portal: ${aw.rep.trips} trips, ${hrs(aw.rep.bl)} block, ${aw.rep.off} days off, ${aw.rep.sb} standbys. Seniority ${aw.rep.sen}/${aw.rep.senN}.`}});aw.sent=true;saveA(mk);render();toast('Added to the update for Crewing Flight Deck')}
+
+/* ---------- leave ---------- */
+const leaveUsed=()=>S.leave.filter(x=>x.status==='approved').reduce((a,x)=>a+x.days,0);
+const nDays=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/D)+1;
+function decideLeave(L){const sp=senPct(),mx=[];for(let k=L.from;k<=L.to;k=addDays(k,1))mx.push(demand(k));const top=mx.reduce((a,b)=>b.v>a.v?b:a,{v:0,why:''}),mk=L.from.slice(0,7);
+ if(published(mk)||AW[mk]||mk<=curMk()){L.status='denied';L.why=`the ${mName(mk)} roster is already ${AW[mk]?'awarded':'published'}. Inside a published roster you would need trip drops instead.`;return}
+ const p=1-top.v*(.3+.7*sp),ok=rng('lv'+L.id)()<p;L.status=ok?'approved':'denied';
+ L.why=ok?`approved. It will be built into the ${mName(mk)} roster when that month is awarded.`:`refused: ${top.why||'those dates'} ${top.why?'are':'is'} oversubscribed and leave goes by seniority (about a ${Math.round(p*100)}% chance at ${S.sen}/${S.senN}). Try quieter dates.`;
+ if(ok)queue({op:'leave',reqs:[{from:L.from,to:L.to}],note:{title:`Leave approved ${fmt(L.from,{day:'numeric',month:'short'})} to ${fmt(L.to,{day:'numeric',month:'short'})}`,body:`${L.days} days of annual leave approved in Crew Portal. It is built into the roster for that month.`}})}
+function tickLeave(){const now=Date.now();let ch=false;for(const L of S.leave)if(L.status==='pending'&&(S.instant||L.decideAt<=now)){decideLeave(L);ch=true;toast(`Leave ${L.status==='approved'?'approved':'refused'}: ${fmt(L.from)}`)}if(ch){saveS();render()}}
+function renderLeave(){const used=leaveUsed(),pend=S.leave.filter(x=>x.status==='pending').reduce((a,x)=>a+x.days,0),left=42-used-pend;
+ $('leaveBal').innerHTML=`<h3>${left} days left to request <small>of 42</small></h3><div class="meter"><i style="width:${used/42*100}%;background:var(--slate)"></i><i style="width:${pend/42*100}%;background:var(--gold)"></i></div><div class="row note"><span>■ ${used} approved</span><span style="color:var(--goldT)">■ ${pend} waiting</span></div>`;
+ const f=$('lvFrom').value,t=$('lvTo').value;let hint='Pick your dates.';if(f&&t&&t>=f){const n=nDays(f,t),ds=[];for(let k=f;k<=t;k=addDays(k,1))ds.push(demand(k));const top=ds.reduce((a,b)=>b.v>a.v?b:a);hint=`${n} day${n>1?'s':''}. ${top.v>=.8?'Very busy dates':top.v>=.55?'Busy dates':'Quiet dates'}${top.why?' ('+top.why+')':''}: about a ${Math.round((1-top.v*(.3+.7*senPct()))*100)}% chance at your seniority.`}
+ $('lvHint').textContent=hint;
+ $('demand').innerHTML=Array.from({length:12},(_,i)=>{const mk='2027-'+String(i+1).padStart(2,'0');let s=0;const n=dimOf(mk);for(let j=0;j<n;j++)s+=demand(addDays(mk+'-01',j)).v;const v=s/n;return`<div style="background:color-mix(in srgb,#3e5160 ${Math.round(25+v*75)}%,#b39257)" title="${esc(mName(mk))}">${esc(mShort(mk))}</div>`}).join('');
+ const L=[...S.leave].sort((a,b)=>b.at-a.at);
+ $('leaveList').innerHTML=L.length?`<div class="card"><h3>Your requests</h3>${L.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${esc(fmt(x.from))} – ${esc(fmt(x.to))} · ${x.days} days</b><span class="pill ${x.status==='approved'?'ok':x.status==='denied'?'bad':'gold'}">${x.status==='pending'?'Waiting':x.status==='approved'?'Approved':'Refused'}</span></div>${x.why?`<div class="note">${esc(x.why[0].toUpperCase()+x.why.slice(1))}</div>`:`<div class="note">The leave office answers within about an hour.</div>`}${x.status!=='approved'?`<button class="note" style="min-height:32px;margin-top:4px;border:0;padding:0;text-decoration:underline;background:none" data-lvx="${esc(x.id)}">Remove</button>`:''}</div>`).join('')}</div>`:''}
+
+/* ---------- year ---------- */
+function renderYear(){const mks=[];let mk='2026-12';for(let i=0;i<13;i++){mks.push(mk);mk=nextMk(mk)}const R=rosterD(),cur=curMk(),bm=bidMk();
+ $('yearList').innerHTML=mks.map(mk=>{const src=AW[mk]?.duties||(R.some(d=>dk(d).slice(0,7)===mk)?R.filter(d=>dk(d).slice(0,7)===mk):null);let bl=0,off=0,al=0;
+  if(src){src.forEach(d=>{if(isFlt(d))bl+=(d.legs||[]).reduce((a,l)=>a+l.on-l.off,0);if(d.type==='OFF')off+=Math.round((d.end-d.start)/D);if(d.type==='AL')al+=Math.round((d.end-d.start)/D)})}
+  const lv=S.leave.filter(x=>x.status!=='denied'&&x.from.slice(0,7)<=mk&&x.to.slice(0,7)>=mk);
+  const st=mk<cur?'Flown':mk===cur?'Flying now':AW[mk]?(AW[mk].sent?'Awarded · sent':'Awarded'):published(mk)?'Published':mk===bm?(Date.now()<winClose(mk)?'Bidding open':'Bidding closed'):'Bids open 1 '+mShort(addDays(mk+'-01',-1).slice(0,7));
+  const notes=[mk==='2027-02'?'Class 1 medical (estimate)':'',mk==='2027-06'||mk==='2027-12'?'Recurrent simulator check (estimate)':'',...lv.map(x=>`Leave ${fmt(x.from,{day:'numeric',month:'short'})}–${fmt(x.to,{day:'numeric',month:'short'})}${x.status==='pending'?' (waiting)':''}`)].filter(Boolean);
+  return`<button class="yr" ${mk===bm?'data-go="bid"':''}><b>${esc(mShort(mk))} ${mk.slice(2,4)}</b><span><span class="pill ${mk===bm&&!AW[mk]?'gold':''}">${esc(st)}</span> ${notes.length?`<span class="note">${esc(notes.join(' · '))}</span>`:''}</span><span class="t note">${src?hrs(bl)+' blk':''}</span>${src?`<span class="mbar" aria-label="${hrs(bl)} block of 85"><i style="width:${Math.min(100,bl/H/85*100)}%;background:var(--slate)"></i></span>`:''}</button>`}).join('')}
+
+/* ---------- swap board (shared) ---------- */
+const SW={list:[],offers:[],loaded:false,err:''};
+function subscribe(){if(!store.db)return;const t=setTimeout(()=>{if(!SW.loaded){SW.err='The board can’t be reached yet.';renderSwaps()}},10000);
+ store.db.collection('swaps').onSnapshot(s=>{clearTimeout(t);SW.loaded=true;SW.err='';SW.list=s.docs.map(d=>({...d.data(),id:d.id}));settleDeals();render()},e=>{clearTimeout(t);SW.err='The board is not available right now.';renderSwaps()});
+ store.db.collection('offers').onSnapshot(s=>{SW.offers=s.docs.map(d=>({...d.data(),id:d.id}));render()},()=>{})}
+const str=(v,n=80)=>String(v??'').slice(0,n);
+/* AI first officers post trips they were awarded but don't want */
+function aiPosts(){const out=[],t0=today();for(const mk of [curMk(),bidMk()]){if(mk!==curMk()&&!AW[mk]&&!published(mk))continue;const P=pool(mk).filter(p=>p.k>=addDays(t0,2)),r=rng('aib'+t0+mk);
+  for(const p of shuffle(r,P).slice(0,mk===curMk()?7:9)){const id='ai_'+p.pid;if(S.aiDone[id])continue;const rr=rng(id);out.push({id,ai:true,name:pick(rr,AIFO),sen:20+Math.floor(rr()*560),want:rr()<.45?'give':'trade',status:'open',p,trip:{...summ(tripDuties(p,'x',id)),pop:p.pop},note:rr()<.5?pick(rr,['Family visiting that week','Want a long layover instead','Prefer a turnaround','Studying for my upgrade','Swap for anything in the same week','Friend’s wedding']):''})}}return out}
+function boardItems(){const real=SW.list.filter(s=>s.status==='open'&&s.uid!==store.id&&s.trip&&s.trip.end>Date.now()).map(s=>({...s,trip:{...s.trip,pop:POP[s.trip.ap]??.5}}));return[...real,...aiPosts()].sort((a,b)=>a.trip.rep-b.trip.rep)}
+function myTrips(){const now=Date.now();return tripsOf(rosterD()).filter(T=>T.s>now+12*H).map(T=>({tid:T.tid,duties:rosterD().filter(d=>d.tid===T.tid),s:summ(rosterD().filter(d=>d.tid===T.tid))})).filter(x=>x.s).sort((a,b)=>a.s.rep-b.s.rep)}
+function legal(inD,outTid){const why=[],lose=[];if(!ROSTER)return{ok:false,why:['load your roster from Crewing Flight Deck first'],lose};
+ const hard=['FLT','POS','SIM','GND','MED','LO','AL','SCK','OFC'],R=rosterD().filter(d=>!(outTid&&d.tid===outTid));
+ for(const a of inD)for(const b of R)if(a.start<b.end&&b.start<a.end){if(hard.includes(b.type))why.push(`it overlaps ${TN[b.type]} on ${fmt(dk(b))}`);else if(!lose.includes(b))lose.push(b)}
+ const rest=R.filter(d=>!lose.includes(d)),T=tripsOf(inD)[0];
+ if(T&&!tripsOf(rest).every(U=>pairOK(U,T)))why.push('there is not enough rest next to your other trips (12 h minimum plus time-zone recovery nights at base)');
+ const all=[...rest,...inD],ft=e=>all.reduce((a,d)=>a+(d.legs||[]).reduce((b,l)=>b+Math.max(0,Math.min(l.on,e)-Math.max(l.off,e-28*D)),0),0);
+ if(T){for(let e=T.s;e<=T.e+28*D;e+=D)if(ft(e)>100*H){why.push('it takes you over 100 h of flight time in 28 days');break}}
+ const mk=T?keyL(T.s).slice(0,7):'',mb=all.filter(d=>isFlt(d)&&dk(d).slice(0,7)===mk).reduce((a,d)=>a+(d.legs||[]).reduce((b,l)=>b+l.on-l.off,0),0);
+ return{ok:!why.length,why:[...new Set(why)],lose,mb}}
+const legalHTML=g=>g.ok?`<div class="lg ok"><b>Legal.</b> ${g.lose.length?`You lose ${g.lose.length} ${g.lose.length>1?'days':'day'} of standby or days off (${esc(g.lose.map(d=>fmt(dk(d))+' '+(d.type==='OFF'?'off':d.type==='REST'?'rest':'standby')).join(', '))}). `:''}Month block afterwards ${hrs(g.mb)}${g.mb>85*H?' — above your 85 h monthly maximum':''}.</div>`:`<div class="lg bad"><b>Not legal:</b> ${esc(g.why.join('; '))}.</div>`;
+const rename=(L,fo)=>{const tid=uid();return L.map(d=>({...d,id:uid(),tid,chg:true,m:d.m?{...d.m,crew:(d.m.crew||[]).map(c=>c.r==='FO'?{...c,n:fo}:c)}:d.m}))};
+const hsbFor=s=>{const k=s.k;return[{id:uid(),type:'HSB',start:mid(k)+4*H,end:mid(k)+16*H,legs:[],note:`Replaces ${s.trip}, given away on the swap board`,chg:true}]};
+function cardHTML(x,mine){const s=x.trip;return`<div class="tc ${x.ai?'ai':''}"><div><div class="rt">AUH–${esc(ia(s.ap))} <span class="note" style="font-size:15px">${esc(s.city)}</span></div><div class="note">${esc(s.trip)} · ${esc(sumLine(s))}</div><div class="note">${mine?'Your post':`${esc(x.name)} · seniority ${esc(x.sen)}${x.ai?' · AI crew':''}`}${x.note?' · “'+esc(x.note)+'”':''}</div></div><span class="pill ${x.want==='give'?'gold':''}">${x.want==='give'?'Giving away':'Trade'}</span>`}
+function renderSwaps(){$('segSwap').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===swapTab));const B=$('swapBody');
+ const sub=!store.db?'<div class="lg bad">Only AI crew are here because the shared board needs the app open in Claude while you are signed in. Share the app with your sim friends as Contributors so they can post too.</div>':SW.err?`<div class="lg bad">${esc(SW.err)} AI crew trips are still shown.</div>`:!SW.loaded?'<p class="note">Loading the board…</p>':'';
+ if(swapTab==='board'){const L=boardItems();B.innerHTML=sub+(L.length?L.map(x=>cardHTML(x)+`<div class="act">${x.want==='give'?`<button class="pri" data-pick="${esc(x.id)}">Pick up</button>`:''}<button data-trade="${esc(x.id)}">Offer a trade</button>${SW.offers.some(f=>f.swapId===x.id&&f.uid===store.id&&f.status==='pending')?'<span class="pill gold">Your offer is waiting</span>':''}</div></div>`).join(''):'<p class="note">Nothing on the board right now.</p>');return}
+ if(swapTab==='mine'){const L=SW.list.filter(s=>s.uid===store.id&&s.status!=='withdrawn').sort((a,b)=>b.at-a.at),O=SW.offers.filter(f=>f.uid===store.id&&f.status==='pending');
+  B.innerHTML=(L.length?L.map(s=>{const offs=SW.offers.filter(f=>f.swapId===s.id&&f.status==='pending'),ai=S.aiOff[s.id];return cardHTML(s,true)+`<div class="act">${s.status==='open'?`<button data-wd="${esc(s.id)}">Withdraw</button>`:`<span class="pill ok">Swapped with ${esc(s.deal?.name||'')}</span>`}</div>${s.status==='open'?[...offs.map(f=>`<div class="offer"><b>${esc(f.name)}</b> (seniority ${esc(f.sen)}) ${f.kind==='pickup'?'wants to pick it up':`offers ${esc(f.trip?.trip||'')} AUH–${esc(ia(f.trip?.ap))} ${esc(f.trip?.city||'')} · ${esc(f.trip?sumLine(f.trip):'')}`}<div class="act"><button class="pri" data-acc="${esc(f.id)}">Check and accept</button><button data-dec="${esc(f.id)}">Decline</button></div></div>`),...(ai&&!ai.done?[`<div class="offer"><b>${esc(ai.name)}</b> (seniority ${esc(ai.sen)}, AI crew) ${ai.kind==='pickup'?'wants to pick it up':`offers AUH–${esc(ia(ai.p.ap))} ${esc(ai.p.city)} · ${esc(sumLine({...ai.p,trip:'',blk:ai.p.blk}))}`}<div class="act"><button class="pri" data-aiacc="${esc(s.id)}">Check and accept</button><button data-aidec="${esc(s.id)}">Decline</button></div></div>`]:[])].join('')||'<div class="offer note">No offers yet.</div>':''}</div>`}).join(''):'<p class="note" style="margin-top:12px">You haven’t posted any trips.</p>')+(O.length?`<h3 style="margin-top:18px">Offers you’ve made</h3>`+O.map(f=>{const s=SW.list.find(x=>x.id===f.swapId);return s?`<div class="card"><b>${esc(s.trip.trip)} ${esc(s.trip.city)}</b> from ${esc(s.name)}<div class="note">${f.kind==='pickup'?'Pick-up':'Trade for '+esc(f.trip?.trip||'')} · waiting</div><button style="margin-top:6px" data-wo="${esc(f.id)}">Withdraw offer</button></div>`:''}).join(''):'');return}
+ const T=myTrips();B.innerHTML=(!store.db?'<div class="lg bad">Posting needs the shared board: open the app in Claude while signed in.</div>':'')+(ROSTER?(T.length?`<p class="note">Pick one of your upcoming trips.</p>`+T.map(x=>`<button class="pickrow" data-post="${esc(x.tid)}"><b>${esc(x.s.trip)} AUH–${esc(ia(x.s.ap))} ${esc(x.s.city)}</b><br><span class="note">${esc(sumLine(x.s))}</span></button>`).join(''):'<p class="note">No upcoming trips on your roster.</p>'):'<p class="note">Load your roster from Crewing Flight Deck first (Sync at the top).</p>')}
+function openDlg(h){$('dlgBody').onclick=null;$('dlgBody').innerHTML=h;$('dlg').showModal()}
+function postDlg(tid){const x=myTrips().find(t=>t.tid===tid);if(!x)return;openDlg(`<h3>Post ${esc(x.s.trip)} ${esc(x.s.city)}</h3><p class="note">${esc(sumLine(x.s))}</p><label>What do you want?</label><div class="seg" id="pwant"><button data-v="trade" aria-pressed="true">A trade</button><button data-v="give" aria-pressed="false">Give it away</button></div><label for="pnote">Note (optional)</label><input id="pnote" maxlength="80" placeholder="e.g. want a long layover that week"><div class="row" style="margin-top:14px"><button class="pri" id="pgo">Post to the board</button><button data-close>Cancel</button></div>`);
+ $('pwant').onclick=e=>{const b=e.target.closest('button');if(b)$('pwant').querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===b))};
+ $('pgo').onclick=async()=>{const want=$('pwant').querySelector('[aria-pressed=true]').dataset.v,id='s'+uid();try{await store.db.collection('swaps').doc(id).set({id,uid:store.id,name:myName(),sen:S.sen,at:Date.now(),status:'open',want,note:str($('pnote').value),tid,trip:x.s,duties:x.duties});$('dlg').close();swapTab='mine';renderSwaps();toast('Posted to the swap board')}catch(e){toast(e?.code==='invalid_argument'?'You can only read the board. Ask the owner to make you a Contributor.':'Could not post right now.')}}}
+function tradeDlg(item,pickup){const inD=item.ai?tripDuties(item.p,myName(),item.id):cleanD(item.duties);if(pickup){const g=legal(inD,null);
+  openDlg(`<h3>Pick up ${esc(item.trip.trip)} ${esc(item.trip.city)}</h3><p class="note">${esc(sumLine(item.trip))}</p>${legalHTML(g)}<div class="row" style="margin-top:14px"><button class="pri" id="tgo" ${g.ok?'':'disabled'}>${item.ai?'Ask for it':'Send request'}</button><button data-close>Cancel</button></div>`);$('tgo').onclick=()=>sendOffer(item,null,inD);return}
+ const T=myTrips();openDlg(`<h3>Trade for ${esc(item.trip.trip)} ${esc(item.trip.city)}</h3><p class="note">${esc(sumLine(item.trip))}. Pick the trip you'd give in return.</p>${T.length?T.map(x=>`<button class="pickrow" data-tx="${esc(x.tid)}" aria-pressed="false"><b>${esc(x.s.trip)} AUH–${esc(ia(x.s.ap))} ${esc(x.s.city)}</b><br><span class="note">${esc(sumLine(x.s))}</span></button>`).join(''):'<p class="note">No upcoming trips on your roster to trade.</p>'}<div id="tlg"></div><div class="row" style="margin-top:14px"><button class="pri" id="tgo" disabled>Send offer</button><button data-close>Cancel</button></div>`);
+ let sel=null;$('dlgBody').onclick=e=>{const b=e.target.closest('[data-tx]');if(!b)return;$('dlgBody').querySelectorAll('[data-tx]').forEach(y=>y.setAttribute('aria-pressed',y===b));sel=T.find(t=>t.tid===b.dataset.tx);const g=legal(inD,sel.tid);$('tlg').innerHTML=legalHTML(g);$('tgo').disabled=!g.ok};
+ $('tgo').onclick=()=>sel&&sendOffer(item,sel,inD)}
+async function sendOffer(item,mine,inD){if(item.ai){const rr=rng('aiyes'+item.id+(mine?.tid||'')),yes=!mine||(mine.s.pop>=item.trip.pop-.12)||rr()<.3;
+  const fin=()=>{if(!yes){toast(`${item.name} prefers to keep it.`);S.aiDone[item.id]=true;saveS();render();return}
+   S.aiDone[item.id]=true;queue({op:'swap',removeTid:mine?.tid||null,add:inD.map(d=>({...d,chg:true})),note:{title:mine?`Swap: ${mine.s.city} → ${item.trip.city}`:`Picked up ${item.trip.city}`,body:mine?`You traded ${mine.s.trip} (${fmt(mine.s.k)}) with ${item.name} for ${item.trip.trip} on ${fmt(item.trip.k)}.`:`You picked up ${item.trip.trip} on ${fmt(item.trip.k)} from ${item.name}.`}});render();toast(`${item.name} accepted. Send the update to Crewing Flight Deck.`)};
+  $('dlg').close();if(S.instant)fin();else{toast(`Sent to ${item.name}…`);setTimeout(fin,2500)}return}
+ if(!store.db){toast('The shared board is not available here.');return}const id='o'+uid();
+ try{await store.db.collection('offers').doc(id).set({id,swapId:item.id,swapUid:item.uid,uid:store.id,name:myName(),sen:S.sen,at:Date.now(),status:'pending',kind:mine?'trade':'pickup',tid:mine?.tid||null,trip:mine?.s||null,duties:mine?.duties||[]});$('dlg').close();toast('Offer sent. You’ll see it here when they answer.');render()}catch(e){toast('Could not send the offer.')}}
+async function acceptOffer(f){const s=SW.list.find(x=>x.id===f.swapId);if(!s||s.status!=='open')return;const inD=f.kind==='trade'?cleanD(f.duties):[],g=legal(inD.length?inD:hsbFor(s.trip),s.tid);
+ openDlg(`<h3>Accept ${esc(f.name)}'s offer?</h3><p>${f.kind==='pickup'?`They take ${esc(s.trip.trip)} ${esc(s.trip.city)}. You get home standby that day.`:`You give ${esc(s.trip.trip)} ${esc(s.trip.city)} and get ${esc(f.trip?.trip||'')} ${esc(f.trip?.city||'')} · ${esc(f.trip?sumLine(f.trip):'')}.`}</p>${f.kind==='trade'?legalHTML(g):''}<div class="row" style="margin-top:14px"><button class="pri" id="ago" ${f.kind==='trade'&&!g.ok?'disabled':''}>Accept</button><button data-close>Cancel</button></div>`);
+ $('ago').onclick=async()=>{try{await store.db.collection('swaps').doc(s.id).update({status:'agreed',deal:{offerId:f.id,uid:f.uid,name:str(f.name),at:Date.now()}});await store.db.collection('offers').doc(f.id).update({status:'accepted'});for(const o of SW.offers.filter(o=>o.swapId===s.id&&o.id!==f.id&&o.status==='pending'))await store.db.collection('offers').doc(o.id).update({status:'declined'}).catch(()=>{});$('dlg').close();toast('Swap agreed. Send the update to Crewing Flight Deck.')}catch(e){toast('Could not accept right now.')}}}
+/* turn agreed swaps that involve me into updates for Crewing Flight Deck, once */
+function settleDeals(){if(!store.id)return;let ch=false;for(const s of SW.list){if(s.status!=='agreed'||!s.deal||S.applied[s.id])continue;const f=SW.offers.find(o=>o.id===s.deal.offerId);
+  if(s.uid===store.id){if(!f&&!s.deal.ai)continue;const add=f&&f.kind==='trade'?rename(cleanD(f.duties),myName()):hsbFor(s.trip);S.applied[s.id]=1;ch=true;queue({op:'swap',removeTid:s.tid,add,note:{title:`Swap done: ${s.trip.city}${f?.trip?' → '+f.trip.city:' given away'}`,body:`${s.trip.trip} on ${fmt(s.trip.k)} went to ${s.deal.name}.${f?.trip?` You now fly ${f.trip.trip} on ${fmt(f.trip.k)}.`:' You are on home standby that day.'}`}})}
+  else if(s.deal.uid===store.id&&f){S.applied[s.id]=1;ch=true;queue({op:'swap',removeTid:f.kind==='trade'?f.tid:null,add:rename(cleanD(s.duties),myName()),note:{title:`Swap done: ${f.trip?f.trip.city+' → ':''}${s.trip.city}`,body:`${s.name} accepted. You now fly ${s.trip.trip} on ${fmt(s.trip.k)}.`}})}}
+ if(ch){saveS();toast('A swap went through. Send the update to Crewing Flight Deck.')}}
+/* AI crew answer your posts after a while */
+function tickAI(){const now=Date.now();let ch=false;for(const s of SW.list.filter(x=>x.uid===store.id&&x.status==='open')){if(S.aiOff[s.id]||(!S.instant&&now-s.at<25*M))continue;const r=rng('aioff'+s.id);if(r()>.75){S.aiOff[s.id]={none:true,done:true};ch=true;continue}
+  const mk=keyL(s.trip.rep).slice(0,7),cands=pool(mk).filter(p=>Math.abs(Date.parse(p.k)-Date.parse(s.trip.k))<=4*D&&p.ap!==s.trip.ap&&legal(tripDuties(p,myName(),'aioffer'+s.id+p.pid),s.tid).ok);
+  const kind=s.want==='give'||!cands.length?'pickup':'trade';S.aiOff[s.id]={name:pick(r,AIFO),sen:30+Math.floor(r()*560),kind,p:kind==='trade'?pick(r,cands):null};ch=true}
+ if(ch){saveS();render()}}
+async function aiAccept(sid){const s=SW.list.find(x=>x.id===sid),a=S.aiOff[sid];if(!s||!a)return;const inD=a.kind==='trade'?tripDuties(a.p,myName(),'aioffer'+sid+a.p.pid):hsbFor(s.trip),g=legal(inD,s.tid);
+ openDlg(`<h3>Accept ${esc(a.name)}'s offer?</h3><p>${a.kind==='pickup'?`They take ${esc(s.trip.trip)}. You get home standby that day.`:`You get AUH–${esc(ia(a.p.ap))} ${esc(a.p.city)} on ${esc(fmt(a.p.k))}.`}</p>${a.kind==='trade'?legalHTML(g):''}<div class="row" style="margin-top:14px"><button class="pri" id="ago" ${a.kind==='trade'&&!g.ok?'disabled':''}>Accept</button><button data-close>Cancel</button></div>`);
+ $('ago').onclick=async()=>{a.done=true;S.applied[sid]=1;queue({op:'swap',removeTid:s.tid,add:inD.map(d=>({...d,chg:true})),note:{title:`Swap done: ${s.trip.city} → ${a.kind==='trade'?a.p.city:'given away'}`,body:`${s.trip.trip} on ${fmt(s.trip.k)} went to ${a.name}.`}});try{await store.db.collection('swaps').doc(sid).update({status:'agreed',deal:{ai:true,name:a.name,at:Date.now()}})}catch(e){}$('dlg').close();render();toast('Swap agreed. Send the update to Crewing Flight Deck.')}}
+
+/* ---------- settings ---------- */
+function renderSet(){$('myName').value=S.name;$('senNo').value=S.sen;$('senTot').value=S.senN;$('senDate').value=S.senDate;$('instant').checked=!!S.instant;
+ $('rosterStat').textContent=ROSTER?`Loaded ${new Date(ROSTER.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}: ${ROSTER.duties.length} duties, ${tripsOf(ROSTER.duties).length} trips. Load it again after changes in Crewing Flight Deck.`:'No roster loaded yet.';
+ const L=[...S.outbox].reverse().slice(0,12);$('sentList').innerHTML=L.length?L.map(o=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(o.note?.title||o.op)}</b><div class="note">${o.sent?'Copied '+esc(new Date(o.sent).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'Waiting to be copied'}</div></div>`).join('')+`<div class="row" style="margin-top:8px"><button id="recopy">Copy all recent updates again</button></div><p class="note">Crewing Flight Deck skips any update it already applied, so copying again is safe.</p>`:'<p class="note">Nothing sent yet.</p>';
+ $('storeNote').textContent=store.db?'Saved to your Claude account.':'Saved on this device only.'}
+
+/* ---------- routing and events ---------- */
+const VIEWS=['home','bid','swaps','leave','year','set'];
+function render(){renderWho();renderOutbox();$('needRoster').hidden=!!ROSTER;const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ if(v==='home')renderHome();if(v==='bid')renderBid();if(v==='swaps')renderSwaps();if(v==='leave')renderLeave();if(v==='year')renderYear();if(v==='set')renderSet();
+ const n=SW.list.filter(s=>s.uid===store.id&&s.status==='open').reduce((a,s)=>a+SW.offers.filter(f=>f.swapId===s.id&&f.status==='pending').length+(S.aiOff[s.id]&&!S.aiOff[s.id].done&&!S.aiOff[s.id].none?1:0),0);$('swapBadge').hidden=!n;$('swapBadge').textContent=n}
+function go(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'home';VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));document.querySelectorAll('nav.tabs a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));render();scrollTo(0,0)}
+addEventListener('hashchange',go);$('goSet').onclick=()=>location.hash='set';
+document.addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);let b;
+ if(c('[data-close]')){$('dlg').close();return}
+ if(b=c('[data-go]')){location.hash=b.dataset.go;return}
+ if(b=c('[data-ap]')){const B=bidOf(bidMk()),ap=b.dataset.ap;if(B.want.includes(ap)){B.want=B.want.filter(x=>x!==ap);B.avoid.push(ap)}else if(B.avoid.includes(ap))B.avoid=B.avoid.filter(x=>x!==ap);else B.want.push(ap);saveS();renderBid();return}
+ if((b=c('#segLen button,#segTime button,#segBlock button,#segPat button'))){const k={segLen:'len',segTime:'time',segBlock:'block',segPat:'pat'}[b.parentElement.id];bidOf(bidMk())[k]=b.dataset.v;saveS();renderBid();return}
+ if(c('#offAdd')){const k=$('offDate').value,B=bidOf(bidMk());if(!k||k.slice(0,7)!==bidMk()){toast('Pick a date in '+mName(bidMk()));return}if(B.off.includes(k))return;if(B.off.length>=6){toast('Up to 6 day-off requests');return}B.off.push(k);saveS();renderBid();return}
+ if(b=c('[data-off]')){const B=bidOf(bidMk());B.off=B.off.filter(x=>x!==b.dataset.off);saveS();renderBid();return}
+ if(c('#runAward')){runAward(bidMk());renderBid();toast('Award complete');return}
+ if(c('#sendAw')){sendAward(bidMk());return}
+ if(c('#reAw')){const mk=bidMk();if(AW[mk]?.sent){toast('Already sent: the reset only changes Crew Portal. Send the new award to replace it.')}(S.reseed??={})[mk]=(S.reseed[mk]||0)+1;delete AW[mk];saveA(mk);saveS();renderBid();return}
+ if(c('#lvGo')){const f=$('lvFrom').value,t=$('lvTo').value;if(!f||!t||t<f){toast('Pick a first and last day');return}if(f.slice(0,4)!=='2027'||t.slice(0,4)!=='2027'){toast('Leave year is 2027');return}const n=nDays(f,t),left=42-leaveUsed()-S.leave.filter(x=>x.status==='pending').reduce((a,x)=>a+x.days,0);if(n>left){toast(`Only ${left} days left`);return}
+  if(S.leave.some(x=>x.status!=='denied'&&x.from<=t&&x.to>=f)){toast('That overlaps another request');return}S.leave.push({id:uid(),from:f,to:t,days:n,status:'pending',at:Date.now(),decideAt:Date.now()+(20+Math.random()*50)*M});saveS();tickLeave();renderLeave();toast('Leave request sent');return}
+ if(b=c('[data-lvx]')){S.leave=S.leave.filter(x=>x.id!==b.dataset.lvx);saveS();renderLeave();return}
+ if(b=c('#segSwap button')){swapTab=b.dataset.v;renderSwaps();return}
+ if(b=c('[data-post]')){if(!store.db){toast('Posting needs the shared board in Claude.');return}postDlg(b.dataset.post);return}
+ if(b=c('[data-pick]')){const it=boardItems().find(x=>x.id===b.dataset.pick);if(it)tradeDlg(it,true);return}
+ if(b=c('[data-trade]')){const it=boardItems().find(x=>x.id===b.dataset.trade);if(it)tradeDlg(it,false);return}
+ if(b=c('[data-wd]')){store.db?.collection('swaps').doc(b.dataset.wd).update({status:'withdrawn'}).catch(()=>toast('Could not withdraw.'));return}
+ if(b=c('[data-acc]')){const f=SW.offers.find(x=>x.id===b.dataset.acc);if(f)acceptOffer(f);return}
+ if(b=c('[data-dec]')){store.db?.collection('offers').doc(b.dataset.dec).update({status:'declined'}).catch(()=>{});return}
+ if(b=c('[data-wo]')){store.db?.collection('offers').doc(b.dataset.wo).update({status:'withdrawn'}).catch(()=>{});return}
+ if(b=c('[data-aiacc]')){aiAccept(b.dataset.aiacc);return}
+ if(b=c('[data-aidec]')){const a=S.aiOff[b.dataset.aidec];if(a){a.done=true;saveS();render()}return}
+ if(c('#rosterGo')){if(loadRoster($('rosterIn').value))$('rosterIn').value='';return}
+ if(c('#rosterGo2')){if(loadRoster($('rosterIn2').value))$('rosterIn2').value='';return}
+ if(b=c('#recopy')){const L=S.outbox.slice(-12);copyT('CFDSYNC1:'+b64e({v:1,from:'Crew Portal',ops:L.map(({sent,...o})=>o)}),b);return}});
+['lvFrom','lvTo'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='lvFrom'&&(!$('lvTo').value||$('lvTo').value<$('lvFrom').value))$('lvTo').value=$('lvFrom').value;renderLeave()}));
+$('myName').addEventListener('input',()=>{S.name=$('myName').value.slice(0,60);saveS();renderWho()});
+$('senNo').addEventListener('change',()=>{S.sen=Math.max(1,Math.min(S.senN,+$('senNo').value||S.sen));saveS();render()});
+$('senTot').addEventListener('change',()=>{S.senN=Math.max(2,+$('senTot').value||S.senN);S.sen=Math.min(S.sen,S.senN);saveS();render()});
+$('senDate').addEventListener('change',()=>{S.senDate=$('senDate').value||S.senDate;saveS();render()});
+$('instant').addEventListener('change',()=>{S.instant=$('instant').checked;saveS();tickLeave();tickAI()});
+
+/* ---------- boot ---------- */
+(async()=>{try{const dt=await claude.use('desktop');if(dt&&await dt.install?.state?.()==='available'){$('installW').hidden=false;$('installBtn').onclick=()=>dt.install.request().catch(()=>{})}}catch(e){}})();
+go();
+(async()=>{await store.init();const st=await store.load('state');if(st)S={...JSON.parse(JSON.stringify(DEF)),...st};ROSTER=await store.load('roster');if(ROSTER&&!Array.isArray(ROSTER.duties))ROSTER=null;
+ for(const mk of [curMk(),bidMk(),nextMk(bidMk())]){const a=await store.load('award-'+mk);if(a&&Array.isArray(a.duties))AW[mk]=a}
+ const mk=bidMk();if(!AW[mk]&&!published(mk)&&Date.now()>=winClose(mk)&&ROSTER){runAward(mk);toast(`${mName(mk)} bidding closed: your award is ready`)}
+ subscribe();tickLeave();go();setInterval(()=>{tickLeave();tickAI();if(location.hash==='#home'||!location.hash)renderHome()},30000);setTimeout(tickAI,3000)})();
+}
+</script>
+</body>
+</html>
